@@ -35,6 +35,9 @@ builder.Services.AddHostedService<ReportsScheduler>();
 // Execution history, stored next to the Quartz tables (QRTZ_CRONLIGHT_HISTORY)
 builder.Services.AddCronlightHistory(o => o.Retention = TimeSpan.FromDays(7));
 
+// The audit trail on the Activity tab and each job's panel, stored next to the Quartz tables (QRTZ_CRONLIGHT_AUDIT)
+builder.Services.AddCronlightAudit();
+
 // HTTP request job: lets people schedule API calls from the UI, to the hosts listed here only
 builder.Services.AddHttpJob(o =>
 {

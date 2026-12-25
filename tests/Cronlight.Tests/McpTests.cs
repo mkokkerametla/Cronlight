@@ -55,6 +55,20 @@ public class McpTests
     }
 
     [Fact]
+    public async Task Changes_made_by_tools_are_on_the_dashboards_audit_trail_as_made_through_mcp()
+    {
+        await using var host = await Start(allowActions: true, services: s => s.AddCronlightAudit());
+        await HistoryScenarios.Create(host.Client(), typeof(PlainJob), "nightly");
+        await using (var client = await Connect(host))
+            await Call(client, "pause_job", new Dictionary<string, object?> { ["group"] = "DEFAULT", ["name"] = "nightly" });
+
+        var entries = await AuditTrailScenarios.Entries(host.Client(), "?group=DEFAULT&name=nightly");
+        Assert.Equal(["pause", "create"], AuditTrailScenarios.Actions(entries));
+        Assert.Equal("mcp", entries[0].GetProperty("via").GetString());
+        Assert.Equal(JsonValueKind.Null, entries[1].GetProperty("via").ValueKind);
+    }
+
+    [Fact]
     public async Task Only_tools_that_read_are_offered_unless_actions_are_allowed()
     {
         await using (var host = await Start())

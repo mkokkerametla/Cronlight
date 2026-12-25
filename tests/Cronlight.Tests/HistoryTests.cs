@@ -1235,6 +1235,37 @@ public class DatabaseTests
 
     [SkippableTheory]
     [MemberData(nameof(Databases))]
+    public async Task The_audit_trail_keeps_changes_with_who_made_them(string name)
+    {
+        await using var host = await TestHost.Start(database: Require(name),
+            services: AuditTrailScenarios.Audit(o => o.Storage = CronlightAuditStorage.Database));
+        await AuditTrailScenarios.KeepsChangesNewestFirst(host);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(Databases))]
+    public async Task The_audit_trail_filters_by_job_user_and_action(string name)
+    {
+        await using var host = await TestHost.Start(database: Require(name),
+            services: AuditTrailScenarios.Audit(o => o.Storage = CronlightAuditStorage.Database));
+        await AuditTrailScenarios.FiltersByJobUserAndAction(host);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(Databases))]
+    public async Task The_audit_trail_deletes_events_after_the_retention_period(string name)
+    {
+        await using var host = await TestHost.Start(database: Require(name), services: AuditTrailScenarios.Audit(o =>
+        {
+            o.Storage = CronlightAuditStorage.Database;
+            o.Retention = TimeSpan.FromMilliseconds(300);
+            o.CleanupInterval = TimeSpan.FromMilliseconds(200);
+        }));
+        await AuditTrailScenarios.DeletesOldEvents(host);
+    }
+
+    [SkippableTheory]
+    [MemberData(nameof(Databases))]
     public async Task History_tables_from_older_versions_get_the_outcome_index(string name)
     {
         await using var host = await Start(name);

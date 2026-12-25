@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace Cronlight;
@@ -13,4 +14,10 @@ internal abstract class DashboardExtension
 
     /// <summary>Maps the area's endpoints on the API group, which already requires the dashboard's view permission.</summary>
     public abstract void Map(RouteGroupBuilder api, CronlightOptions options);
+
+    /// <summary>
+    /// Whether this user may use the area, so the dashboard shows it only to them. The area's endpoints check it too: this
+    /// only keeps the dashboard from offering what would be refused.
+    /// </summary>
+    public virtual Task<bool> IsAvailable(HttpContext http, CronlightOptions options) => Task.FromResult(true);
 }

@@ -31,10 +31,12 @@ internal sealed record SqlDialect(string Name, string SchemaResource, bool UsesT
     /// The CREATE TABLE/INDEX statements for this dialect, split into single statements. The table name may
     /// be schema-qualified; index names are built from the part after the schema.
     /// </summary>
-    public IEnumerable<string> SchemaStatements(string tableName)
+    /// <param name="table">Which table's script: empty for history's, Audit for the audit trail's.</param>
+    public IEnumerable<string> SchemaStatements(string tableName, string table = "")
     {
-        using var stream = typeof(SqlDialect).Assembly.GetManifestResourceStream($"Cronlight.History.Schema.{SchemaResource}.sql")
-            ?? throw new InvalidOperationException($"Missing schema script for {Name}");
+        var resource = table.Length == 0 ? SchemaResource : $"{table}.{SchemaResource}";
+        using var stream = typeof(SqlDialect).Assembly.GetManifestResourceStream($"Cronlight.History.Schema.{resource}.sql")
+            ?? throw new InvalidOperationException($"Missing {table} schema script for {Name}");
         using var reader = new StreamReader(stream);
         var script = string.Join('\n', reader.ReadToEnd().Split('\n').Where(line => !line.TrimStart().StartsWith("--")));
 

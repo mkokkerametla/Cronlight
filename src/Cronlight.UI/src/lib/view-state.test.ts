@@ -6,6 +6,12 @@ const view: View = {
   tab: 'history',
   jobQuery: { search: 'invoice', type: 'Send invoices', status: 'Paused', page: 3 },
   historyFilter: { status: 'Failed', job: { group: 'billing', name: 'nightly run' } },
+  activityFilter: {
+    job: { group: 'billing', name: 'invoices' },
+    user: 'alice@contoso.com',
+    action: 'pause',
+    outcome: 'refused',
+  },
   selection: { group: 'billing', name: 'nightly run' },
 }
 
@@ -29,7 +35,10 @@ describe('view state', () => {
 
   it('falls back to the default for anything missing or unknown', () => {
     expect(
-      readView('?area=settings&tab=settings&status=Bogus&outcome=Exploded&page=-2&group=billing')
+      readView(
+        '?area=settings&tab=settings&status=Bogus&outcome=Exploded&page=-2&group=billing' +
+          '&changesGroup=billing&change=explode&changeOutcome=maybe'
+      )
     ).toEqual(defaultView)
     expect(readView('?page=abc').jobQuery.page).toBe(1)
   })

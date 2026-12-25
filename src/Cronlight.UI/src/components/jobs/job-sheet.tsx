@@ -38,6 +38,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { RecentChanges } from '@/components/activity/recent-changes'
 import { useDirtyReport, useDiscardGuard } from '@/components/discard-changes'
 import { JobRunStats } from '@/components/history/run-stats'
 import { DataEditor } from '@/components/jobs/data-editor'
@@ -84,12 +85,16 @@ interface Props {
   jobType: JobType | undefined
   canManage: boolean
   historyEnabled: boolean
+  /** The app keeps the audit trail, and this user may see it: the panel lists the job's recent changes */
+  auditEnabled?: boolean
   secretReferences: boolean
   /** The server's time zone, which added triggers start in; empty for UTC */
   timeZone?: string
   actions: DashboardActions
   onClose: () => void
   onViewHistory: (group: string, name: string) => void
+  /** Shows the job's changes on the Activity tab */
+  onViewChanges?: (group: string, name: string) => void
 }
 
 export function JobSheet({
@@ -97,11 +102,13 @@ export function JobSheet({
   jobType,
   canManage,
   historyEnabled,
+  auditEnabled = false,
   secretReferences,
   timeZone,
   actions,
   onClose,
   onViewHistory,
+  onViewChanges,
 }: Props) {
   // Editing the job, or choosing the data for one run
   const [mode, setMode] = useState<'view' | 'edit' | 'run'>('view')
@@ -180,6 +187,14 @@ export function JobSheet({
                     group={job.group}
                     name={job.name}
                     onViewAll={() => onViewHistory(job.group, job.name)}
+                  />
+                )}
+                {auditEnabled && (
+                  <RecentChanges
+                    key={`changes-${job.group}.${job.name}`}
+                    group={job.group}
+                    name={job.name}
+                    onViewAll={() => onViewChanges?.(job.group, job.name)}
                   />
                 )}
               </JobDetails>
