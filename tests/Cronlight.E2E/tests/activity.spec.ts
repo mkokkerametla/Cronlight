@@ -3,7 +3,7 @@ import { createJob, jobRow, jobTypes, openDashboard, uniqueName } from './helper
 
 test('a pause shows on the Activity tab and in the job’s recent changes', async ({ page, request }) => {
   const name = uniqueName('audited')
-  await createJob(request, { type: jobTypes.plain, name })
+  await createJob(request, { type: jobTypes.plain, name, triggers: [{ cronExpression: '0 0 6 * * ?' }] })
   await openDashboard(page)
 
   await jobRow(page, name).getByRole('button', { name: `Pause ${name}` }).click()

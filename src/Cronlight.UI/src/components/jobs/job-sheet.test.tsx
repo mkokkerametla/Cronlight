@@ -110,9 +110,8 @@ describe('JobSheet', () => {
     expect(changes.getByText('paused every job in group billing')).toBeInTheDocument()
     expect(changes.getByText('alice@contoso.com')).toBeInTheDocument()
     expect(changes.getByText('edited')).toBeInTheDocument()
-    expect(changes.getByText('description').closest('li')).toHaveTextContent(
-      'description: Weekly → Daily'
-    )
+    expect(changes.getByText('Changed description')).toBeInTheDocument()
+    expect(changes.queryByText(/Weekly/)).toBeNull()
     expect(vi.mocked(api)).toHaveBeenCalledWith('audit?limit=5&group=billing&name=invoices')
 
     await userEvent.click(changes.getByRole('button', { name: /All changes/ }))

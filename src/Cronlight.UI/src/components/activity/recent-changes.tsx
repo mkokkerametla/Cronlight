@@ -2,9 +2,8 @@ import { ClipboardList } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { AuditChanges } from '@/components/activity/audit-changes'
 import { useAudit } from '@/hooks/use-audit'
-import { actionText, auditTarget } from '@/lib/audit'
+import { actionText, auditTarget, changedFields } from '@/lib/audit'
 import { formatDateTime, formatRelative } from '@/lib/format'
 
 /** How many of a job's last changes its panel lists */
@@ -12,7 +11,8 @@ export const RECENT_CHANGES = 5
 
 /**
  * A job's last changes, under its recent runs: who paused or edited it and when, with its group's and the whole
- * scheduler's pauses and resumes, which change it too.
+ * scheduler's pauses and resumes, which change it too. It names the fields an edit changed; the Activity tab has
+ * their values before and after.
  */
 export function RecentChanges({
   group,
@@ -67,7 +67,10 @@ export function RecentChanges({
                     </span>
                   </div>
                   {e.error && <p className="text-xs break-words text-destructive">{e.error}</p>}
-                  <AuditChanges entry={e} />
+                  {/* Only which fields: the panel shows their values now, and Activity what they were */}
+                  {changedFields(e) && (
+                    <p className="text-xs text-muted-foreground">{changedFields(e)}</p>
+                  )}
                 </li>
               )
             })}

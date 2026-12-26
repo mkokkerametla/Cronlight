@@ -80,3 +80,19 @@ export function fieldLabel(field: string) {
   if (field === 'jobs') return 'jobs'
   return field.startsWith('data.') ? field.slice(5) : field
 }
+
+/**
+ * Which fields a change set, in a line for a job's panel, without their values: "Changed description, triggers", or for
+ * a run, "With its own data: region" and "Repeats a failed run". Null when it names none, or for a create.
+ */
+export function changedFields(entry: AuditEntry): string | null {
+  const fields = Object.keys(entry.changes)
+  if (entry.action === 'create' || fields.length === 0) return null
+  if (entry.action !== 'trigger') return `Changed ${fields.map(fieldLabel).join(', ')}`
+  const data = fields.filter(f => f.startsWith('data.')).map(fieldLabel)
+  const parts = [
+    ...(fields.includes('retryOf') ? ['Repeats a failed run'] : []),
+    ...(data.length > 0 ? [`With its own data: ${data.join(', ')}`] : []),
+  ]
+  return parts.length > 0 ? parts.join('. ') : null
+}
