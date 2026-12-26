@@ -151,7 +151,7 @@ internal sealed record JobChange(JobKey Key, Dictionary<string, CronlightAuditCh
 /// <param name="SecretReferences">Whether secret parameters may name a secret from configuration (secret:Name).</param>
 /// <param name="RefreshSeconds">How often the dashboard refreshes.</param>
 /// <param name="Schedulers">Every scheduler served that the user may see, the host's own first.</param>
-/// <param name="Features">Areas that add-on packages turn on, such as assistant: the dashboard shows only those.</param>
+/// <param name="Features">Areas that add-on packages turn on and the user may use, such as assistant or audit: the dashboard shows only those.</param>
 /// <param name="TimeZone">The server's time zone, which new cron triggers start in; null when it is UTC.</param>
 internal record SchedulerDto(
     string SchedulerName,
@@ -807,8 +807,18 @@ internal static class DashboardApi
             SecretReferences.Enabled(options, scheduler.SchedulerName),
             Math.Clamp(options.RefreshSeconds, 1, 300),
             visible,
-            http.RequestServices.GetServices<DashboardExtension>().Select(e => e.Feature).Distinct().ToList(),
+            await Features(http, options),
             ServerTimeZone());
+    }
+
+    /// <summary>The areas add-on packages turn on that this user may use.</summary>
+    private static async Task<IReadOnlyList<string>> Features(HttpContext http, CronlightOptions options)
+    {
+        var features = new List<string>();
+        foreach (var extension in http.RequestServices.GetServices<DashboardExtension>())
+            if (!features.Contains(extension.Feature) && await extension.IsAvailable(http, options))
+                features.Add(extension.Feature);
+        return features;
     }
 
     /// <summary>Whether a cron expression is valid, and its next fire times in the time zone (UTC when null).</summary>

@@ -7,7 +7,7 @@ import { JobSheet } from '@/components/jobs/job-sheet'
 import type { DashboardActions } from '@/hooks/use-dashboard'
 import { formatDateTime } from '@/lib/format'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { execution, historyStats, job, trigger } from '@/test/fixtures'
+import { auditEntry, execution, historyStats, job, trigger } from '@/test/fixtures'
 import type { HistoryPage, Job } from '@/types'
 
 // Recent runs, the cron preview and the next fire times ask the server
@@ -80,6 +80,47 @@ describe('JobSheet', () => {
             errorMessage: null,
           }
     )
+  })
+
+  it("lists the job's recent changes, with who made them, when the app keeps the audit trail", async () => {
+    vi.mocked(api).mockImplementation(async path =>
+      (path as string).startsWith('audit?')
+        ? {
+            entries: [
+              auditEntry(2, { action: 'pause-group', jobName: '', user: 'bob' }),
+              auditEntry(1, {
+                action: 'update',
+                changes: { description: { before: 'Weekly', after: 'Daily' } },
+              }),
+            ],
+            nextBefore: null,
+            includesRefused: false,
+          }
+        : history
+    )
+    const onViewChanges = vi.fn()
+    renderSheet(job({ name: 'invoices', group: 'billing' }), { auditEnabled: true, onViewChanges })
+
+    const changes = within(
+      (await sheet('invoices').findByRole('heading', { name: 'Recent changes' })).closest(
+        'section'
+      ) as HTMLElement
+    )
+    expect(await changes.findByText('bob')).toBeInTheDocument()
+    expect(changes.getByText('paused every job in group billing')).toBeInTheDocument()
+    expect(changes.getByText('alice@contoso.com')).toBeInTheDocument()
+    expect(changes.getByText('edited')).toBeInTheDocument()
+    expect(changes.getByText('Changed description')).toBeInTheDocument()
+    expect(changes.queryByText(/Weekly/)).toBeNull()
+    expect(vi.mocked(api)).toHaveBeenCalledWith('audit?limit=5&group=billing&name=invoices')
+
+    await userEvent.click(changes.getByRole('button', { name: /All changes/ }))
+    expect(onViewChanges).toHaveBeenCalledWith('billing', 'invoices')
+  })
+
+  it('lists no changes without the audit trail', () => {
+    renderSheet(job())
+    expect(sheet().queryByRole('heading', { name: 'Recent changes' })).toBeNull()
   })
 
   it('lists the next five fire times of a schedule once asked, and hides them again', async () => {

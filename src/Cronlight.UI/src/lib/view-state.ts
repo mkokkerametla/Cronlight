@@ -1,6 +1,7 @@
-import type { ExecutionStatus, HistoryFilter, JobQuery, JobStatus } from '@/types'
+import { auditActions } from '@/lib/audit'
+import type { ActivityFilter, ExecutionStatus, HistoryFilter, JobQuery, JobStatus } from '@/types'
 
-export type Tab = 'jobs' | 'running' | 'history'
+export type Tab = 'jobs' | 'running' | 'history' | 'activity'
 
 /** The dashboard's areas: the jobs, with their tabs, and the assistant when the app adds it */
 export type Area = 'dashboard' | 'assistant'
@@ -11,6 +12,7 @@ export interface View {
   tab: Tab
   jobQuery: JobQuery
   historyFilter: HistoryFilter
+  activityFilter: ActivityFilter
   /** The job whose panel is open */
   selection: { group: string; name: string } | null
 }
@@ -20,11 +22,13 @@ export const defaultView: View = {
   tab: 'jobs',
   jobQuery: { search: '', type: null, status: null, page: 1 },
   historyFilter: { status: 'all', job: null },
+  activityFilter: { job: null, user: null, action: null, outcome: 'all' },
   selection: null,
 }
 
 const areas: readonly Area[] = ['dashboard', 'assistant']
-const tabs: readonly Tab[] = ['jobs', 'running', 'history']
+const tabs: readonly Tab[] = ['jobs', 'running', 'history', 'activity']
+const activityOutcomes: readonly ActivityFilter['outcome'][] = ['succeeded', 'refused']
 const jobStatuses: readonly JobStatus[] = ['Active', 'Paused', 'Unloadable', 'Error']
 const outcomes: readonly ExecutionStatus[] = [
   'Running',
@@ -49,6 +53,11 @@ const viewParams = [
   'runsJob',
   'group',
   'job',
+  'changesGroup',
+  'changesJob',
+  'changedBy',
+  'change',
+  'changeOutcome',
 ]
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[]) =>
@@ -60,6 +69,7 @@ export function readView(search: string): View {
   const page = Number(params.get('page'))
   const [group, job] = [params.get('group'), params.get('job')]
   const [runsGroup, runsJob] = [params.get('runsGroup'), params.get('runsJob')]
+  const [changesGroup, changesJob] = [params.get('changesGroup'), params.get('changesJob')]
   return {
     area: pick(params.get('area'), areas) ?? defaultView.area,
     tab: pick(params.get('tab'), tabs) ?? defaultView.tab,
@@ -72,6 +82,12 @@ export function readView(search: string): View {
     historyFilter: {
       status: pick(params.get('outcome'), outcomes) ?? 'all',
       job: runsGroup && runsJob ? { group: runsGroup, name: runsJob } : null,
+    },
+    activityFilter: {
+      job: changesGroup && changesJob ? { group: changesGroup, name: changesJob } : null,
+      user: params.get('changedBy') || null,
+      action: pick(params.get('change'), auditActions),
+      outcome: pick(params.get('changeOutcome'), activityOutcomes) ?? 'all',
     },
     selection: group && job ? { group, name: job } : null,
   }
@@ -93,6 +109,11 @@ export function viewSearch(view: View, search: string): string {
   set('outcome', view.historyFilter.status === 'all' ? null : view.historyFilter.status)
   set('runsGroup', view.historyFilter.job?.group ?? null)
   set('runsJob', view.historyFilter.job?.name ?? null)
+  set('changesGroup', view.activityFilter.job?.group ?? null)
+  set('changesJob', view.activityFilter.job?.name ?? null)
+  set('changedBy', view.activityFilter.user)
+  set('change', view.activityFilter.action)
+  set('changeOutcome', view.activityFilter.outcome === 'all' ? null : view.activityFilter.outcome)
   set('group', view.selection?.group ?? null)
   set('job', view.selection?.name ?? null)
   const text = params.toString()

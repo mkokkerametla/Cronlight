@@ -1,5 +1,6 @@
 import { jobStatus, typeLabel } from '@/lib/format'
 import type {
+  AuditEntry,
   ExecutionRecord,
   HistoryStats,
   Job,
@@ -138,4 +139,19 @@ export const historyStats = (overrides: Partial<RunStatistics> = {}): HistorySta
   fromUtc: '2030-01-01T00:00:00Z',
   toUtc: '2030-01-02T00:00:00Z',
   stats: runStats(overrides),
+})
+
+export const auditEntry = (id: number, overrides: Partial<AuditEntry> = {}): AuditEntry => ({
+  id,
+  timeUtc: '2030-01-01T06:00:00Z',
+  user: 'alice@contoso.com',
+  action: 'pause',
+  jobGroup: 'billing',
+  jobName: 'invoices',
+  succeeded: true,
+  statusCode: 204,
+  error: null,
+  changes: {},
+  via: null,
+  ...overrides,
 })

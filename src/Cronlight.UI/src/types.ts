@@ -383,3 +383,44 @@ export interface HistoryFilter {
   status: ExecutionStatus | 'all'
   job: { group: string; name: string } | null
 }
+
+/** A field's value before and after a change; null where it was not set */
+export interface AuditChange {
+  before: string | null
+  after: string | null
+}
+
+/** A change made through the dashboard, its API or an MCP client, from api/audit (AuditEntryDto in Cronlight.History) */
+export interface AuditEntry {
+  id: number
+  timeUtc: string
+  user: string
+  /** create, update, pause, resume, trigger, cancel, cancel-retry, delete, pause-group, resume-group, pause-all, resume-all, import, import-dry-run */
+  action: string
+  /** The job's group, or the group a whole group's change was to; empty for the whole scheduler */
+  jobGroup: string
+  /** Empty for a change to a whole group, the whole scheduler or a file of jobs */
+  jobName: string
+  succeeded: boolean
+  statusCode: number
+  /** Why it was refused or failed */
+  error: string | null
+  changes: Record<string, AuditChange>
+  /** mcp for an MCP client's tool call; null for the dashboard or its API */
+  via: string | null
+}
+
+export interface AuditPage {
+  entries: AuditEntry[]
+  nextBefore: number | null
+  /** Refused attempts are kept too, so the outcome filter means something */
+  includesRefused: boolean
+}
+
+/** What the Activity tab shows. A job picks its own changes, with its group's and the scheduler's pauses and resumes. */
+export interface ActivityFilter {
+  job: { group: string; name: string } | null
+  user: string | null
+  action: string | null
+  outcome: 'all' | 'succeeded' | 'refused'
+}

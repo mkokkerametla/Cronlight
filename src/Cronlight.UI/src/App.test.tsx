@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, askAssistant, currentScheduler, selectScheduler } from '@/api'
 import App from '@/App'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { execution, job, jobPage, scheduler, trigger } from '@/test/fixtures'
+import { auditEntry, execution, job, jobPage, scheduler, trigger } from '@/test/fixtures'
 import type { AssistantEvent, HistorySummary, Job, JobType } from '@/types'
 
 vi.mock('@/api', async importOriginal => ({
@@ -65,6 +65,12 @@ describe('App', () => {
     }
     vi.mocked(api).mockImplementation(async (path, options) => {
       if (options?.method) return undefined
+      if (path.startsWith('audit?'))
+        return {
+          entries: [auditEntry(1, { user: 'alice@contoso.com' })],
+          nextBefore: null,
+          includesRefused: false,
+        }
       if (path.startsWith('history?'))
         return {
           records: [execution(1, { jobGroup: 'billing', jobName: 'invoices', status: 'Failed' })],
@@ -335,6 +341,32 @@ describe('App', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'invoices' }))
     expect(screen.getByRole('dialog', { name: 'invoices' })).toBeInTheDocument()
+  })
+
+  it('shows Activity only when the app keeps the audit trail, and goes from a job to its changes', async () => {
+    const { unmount } = renderApp()
+    await screen.findByRole('tabpanel')
+    expect(screen.queryByRole('tab', { name: 'Activity' })).toBeNull()
+    unmount()
+
+    responses.scheduler = scheduler({ features: ['audit'] })
+    renderApp()
+    await userEvent.click(within(await screen.findByRole('tabpanel')).getByText('invoices'))
+    const sheet = within(screen.getByRole('dialog', { name: 'invoices' }))
+    expect(await sheet.findByText('alice@contoso.com')).toBeInTheDocument()
+    expect(requested('audit?')).toContain('audit?limit=5&group=billing&name=invoices')
+
+    await userEvent.click(sheet.getByRole('button', { name: /All changes/ }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(tab('Activity')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('billing.invoices')).toBeInTheDocument()
+    expect(window.location.search).toBe('?tab=activity&changesGroup=billing&changesJob=invoices')
+  })
+
+  it('shows the jobs for a link to Activity when the app keeps no audit trail', async () => {
+    window.history.replaceState(null, '', '/?tab=activity')
+    renderApp()
+    await waitFor(() => expect(tab('Jobs')).toHaveAttribute('aria-selected', 'true'))
   })
 
   it('creates a job from the New job sheet', async () => {

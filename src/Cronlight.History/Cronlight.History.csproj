@@ -7,7 +7,7 @@
     <RootNamespace>Cronlight.History</RootNamespace>
     <IsPackable>true</IsPackable>
     <PackageId>Cronlight.Quartz.Dashboard.History</PackageId>
-    <Description>Execution history for Cronlight: records every Quartz.NET job run in your Quartz database (SQL Server, PostgreSQL, MySQL, SQLite) or in memory.</Description>
+    <Description>Execution history for Cronlight: records every Quartz.NET job run in your Quartz database (SQL Server, PostgreSQL, MySQL, SQLite) or in memory, and keeps the audit trail the dashboard shows on its Activity tab.</Description>
   </PropertyGroup>
 
   <ItemGroup>

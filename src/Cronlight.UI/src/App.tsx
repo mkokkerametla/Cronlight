@@ -1,10 +1,21 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Activity, History, List, Plus, RotateCw, Sparkles, Upload, WifiOff } from 'lucide-react'
+import {
+  Activity,
+  ClipboardList,
+  History,
+  List,
+  Plus,
+  RotateCw,
+  Sparkles,
+  Upload,
+  WifiOff,
+} from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ActivityTable } from '@/components/activity/activity-table'
 import { AreaNav } from '@/components/area-nav'
 import { Header } from '@/components/header'
 import { HistoryTable } from '@/components/history/history-table'
@@ -23,7 +34,7 @@ import { RefreshInterval } from '@/hooks/use-polling'
 import { jobKey } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { defaultView, readView, showView, type Area, type Tab, type View } from '@/lib/view-state'
-import type { HistoryFilter, Job, JobQuery } from '@/types'
+import type { ActivityFilter, HistoryFilter, Job, JobQuery } from '@/types'
 
 // The preset's active tab is a white pill on a near-white track; fill it with the accent instead. Its hover rule
 // would turn the active tab's text dark on the fill, and a see-through badge is too faint on it, so both stay solid.
@@ -77,6 +88,7 @@ function Dashboard({
   const [tab, setTab] = useState<Tab>(initial.tab)
   const [jobQuery, setJobQuery] = useState<JobQuery>(initial.jobQuery)
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>(initial.historyFilter)
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>(initial.activityFilter)
   const [selection, setSelection] = useState<Pick<Job, 'group' | 'name'> | null>(initial.selection)
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -89,13 +101,13 @@ function Dashboard({
   // paging and closing a job change the current step.
   const shown = useRef<View>(initial)
   useEffect(() => {
-    const view = { area, tab, jobQuery, historyFilter, selection }
+    const view = { area, tab, jobQuery, historyFilter, activityFilter, selection }
     const opened =
       selection &&
       (!shown.current.selection || jobKey(selection) !== jobKey(shown.current.selection))
     showView(view, area !== shown.current.area || tab !== shown.current.tab || Boolean(opened))
     shown.current = view
-  }, [area, tab, jobQuery, historyFilter, selection])
+  }, [area, tab, jobQuery, historyFilter, activityFilter, selection])
   // Back and Forward show the view their address names
   useEffect(() => {
     const onPopState = () => {
@@ -105,6 +117,7 @@ function Dashboard({
       setTab(view.tab)
       setJobQuery(view.jobQuery)
       setHistoryFilter(view.historyFilter)
+      setActivityFilter(view.activityFilter)
       setSelection(view.selection)
     }
     window.addEventListener('popstate', onPopState)
@@ -129,8 +142,11 @@ function Dashboard({
     (dashboard.selected && jobKey(dashboard.selected) === selectedKey ? dashboard.selected : null)
   const canManage = scheduler?.canManage ?? false
   const historyEnabled = scheduler?.historyEnabled ?? false
-  // A link to History, where history is off, shows the jobs
-  const shownTab = tab === 'history' && !historyEnabled ? 'jobs' : tab
+  // The audit trail, when the app keeps it and this user may see it
+  const auditEnabled = scheduler?.features?.includes('audit') ?? false
+  // A link to History or Activity, where the app has no history or audit trail, shows the jobs
+  const shownTab =
+    (tab === 'history' && !historyEnabled) || (tab === 'activity' && !auditEnabled) ? 'jobs' : tab
   const secretReferences = scheduler?.secretReferences ?? false
   // Areas the app turns on; a link to one it does not have shows the dashboard. An API without features (the
   // website's simulated one, until it adds them) has none
@@ -164,11 +180,20 @@ function Dashboard({
     changeTab('history')
   }
 
+  const showJobChanges = (group: string, name: string) => {
+    setSelection(null)
+    setActivityFilter({ job: { group, name }, user: null, action: null, outcome: 'all' })
+    changeTab('activity')
+  }
+
   const commands: PaletteCommand[] = [
     { label: 'Jobs', icon: <List />, run: () => changeTab('jobs') },
     { label: 'Running', icon: <Activity />, run: () => changeTab('running') },
     ...(historyEnabled
       ? [{ label: 'History', icon: <History />, run: () => changeTab('history') }]
+      : []),
+    ...(auditEnabled
+      ? [{ label: 'Activity', icon: <ClipboardList />, run: () => changeTab('activity') }]
       : []),
     ...(assistant
       ? [{ label: 'AI mode', icon: <Sparkles />, run: () => setArea('assistant') }]
@@ -186,13 +211,15 @@ function Dashboard({
   const activeStat: StatKey | null =
     tab === 'running'
       ? 'running'
-      : tab === 'history'
-        ? historyFilter.status === 'Failed' && !historyFilter.job
-          ? 'failed'
-          : null
-        : jobQuery.status === null || jobQuery.status === 'Active'
-          ? 'all'
-          : jobQuery.status
+      : tab === 'activity'
+        ? null
+        : tab === 'history'
+          ? historyFilter.status === 'Failed' && !historyFilter.job
+            ? 'failed'
+            : null
+          : jobQuery.status === null || jobQuery.status === 'Active'
+            ? 'all'
+            : jobQuery.status
 
   return (
     <RefreshInterval.Provider value={refreshMs(scheduler)}>
@@ -300,6 +327,11 @@ function Dashboard({
                           History
                         </TabsTrigger>
                       )}
+                      {auditEnabled && (
+                        <TabsTrigger value="activity" className={tabTrigger}>
+                          Activity
+                        </TabsTrigger>
+                      )}
                     </TabsList>
                     <TabsContent value="jobs" className="pt-2">
                       <JobsTable
@@ -341,6 +373,15 @@ function Dashboard({
                         />
                       </TabsContent>
                     )}
+                    {auditEnabled && (
+                      <TabsContent value="activity" className="pt-2">
+                        <ActivityTable
+                          filter={activityFilter}
+                          onFilterChange={setActivityFilter}
+                          onOpenJob={(group, name) => setSelection({ group, name })}
+                        />
+                      </TabsContent>
+                    )}
                   </Tabs>
                 </>
               )}
@@ -353,11 +394,13 @@ function Dashboard({
           jobType={jobTypes.find(t => t.typeName === selected?.jobType)}
           canManage={canManage}
           historyEnabled={historyEnabled}
+          auditEnabled={auditEnabled}
           secretReferences={secretReferences}
           timeZone={scheduler?.timeZone ?? ''}
           actions={actions}
           onClose={() => setSelection(null)}
           onViewHistory={showJobHistory}
+          onViewChanges={showJobChanges}
         />
         {scheduler && (
           <CommandPalette
